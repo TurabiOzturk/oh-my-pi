@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { type } from "@oh-my-pi/omptype";
 import { $which, isEnoent, TempDir } from "@oh-my-pi/pi-utils";
 import { quotePosixArgv } from "../src/utils/shell-quote";
+import { createAssistantMessage } from "./helpers/agent-session-setup";
 
 const element = type({ "text?": "string", "title?": "string", rect: ["number", "number", "number", "number"] });
 const reply = type({ ok: "boolean", "error?": "string", "nodes?": element.array() });
@@ -188,6 +189,61 @@ async function withTern(
 		await server.exited;
 	}
 }
+
+test.skipIf(!available && Bun.env.OMP_REQUIRE_TERN !== "1")(
+	"real Tern replaces the previous chat's context occupancy when creating a new chat",
+	async () => {
+		await withTern(
+			async ({ ctl, visible, enterText }) => {
+				const selector = '[data-role="omp.composer.context"]';
+				const previous = await visible(
+					selector,
+					node => node.title?.startsWith("Context 60% used") === true,
+					"restored chat's reported 60% context usage",
+				);
+				await enterText("/new");
+				await ctl("key", "Enter");
+				const fresh = await visible(
+					selector,
+					node =>
+						node.title !== previous.title && /^Context \d+% used\n[1-9][\d.]*[KMB]? of /s.test(node.title ?? ""),
+					"new chat's measured nonempty initial context",
+				);
+				expect(fresh.title).not.toContain("Context usage unknown");
+				expect(fresh.title).not.toContain("Context 60% used");
+				await waitForClose(ctl, '[data-role="omp.assistant"]', 5_000);
+				expect((await ctl("tree", '[data-role="omp.assistant"]')).nodes).toEqual([]);
+			},
+			cwd => {
+				const timestamp = new Date().toISOString();
+				return [
+					{ type: "session", version: 3, id: crypto.randomUUID(), timestamp, cwd },
+					{
+						type: "message",
+						id: "11111111",
+						parentId: null,
+						timestamp,
+						message: {
+							...createAssistantMessage("Previous conversation"),
+							provider: "smoke",
+							model: "alpha",
+							api: "openai-completions",
+							usage: {
+								input: 19_660,
+								output: 0,
+								cacheRead: 0,
+								cacheWrite: 0,
+								totalTokens: 19_660,
+								cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+							},
+						},
+					},
+				];
+			},
+		);
+	},
+	30_000,
+);
 
 test.skipIf(!available && Bun.env.OMP_REQUIRE_TERN !== "1")(
 	"real Tern pointer controls preserve the draft and annotate a highlighted source line",

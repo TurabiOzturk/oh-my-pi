@@ -4,7 +4,7 @@
  *
  * The session-independent facts (model, thinking level, fast mode, compaction
  * thresholds, the bar's settings) are resolved from the persisted config once per
- * launch; the context a fresh session starts with is the last one measured here.
+ * launch. Cached context belongs to an earlier launch and stays unknown until this session is measured.
  * Everything a session fills in later (usage, git, quota, jobs) starts empty, as the
  * live bar shows it before its first fetch. The same status line draws both; the live
  * one replaces the prediction once the interactive mode attaches.
@@ -52,6 +52,7 @@ export function predictedStatusLine(prediction: StatusPrediction, cwd: string): 
 		home: os.homedir(),
 		now: Date.now(),
 		...prediction.facts,
+		context: { ...prediction.facts.context, percent: null },
 	};
 	return { facts: () => facts, settings: () => prediction.settings };
 }

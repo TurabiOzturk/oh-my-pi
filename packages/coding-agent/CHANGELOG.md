@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fresh chats show their own initial context usage instead of a previous launch's cached percentage, including system prompts and tools.
+
 ### Changed
 
 - A mid-turn aside now folds when you click its first line, which also shows whether its request reached the agent. In Tern, asides and `/btw` notes have an always-visible fold chevron after the question instead of a minimize button.

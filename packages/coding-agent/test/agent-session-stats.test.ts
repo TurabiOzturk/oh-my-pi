@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { type } from "@oh-my-pi/omptype";
+import { createRoot } from "@oh-my-pi/pi-tui";
+import { SessionStatusLine } from "@oh-my-pi/pi-coding-agent/modes/interactive/status-line";
 import type { AgentTool } from "@oh-my-pi/pi-agent-core";
 import type { AssistantMessage, Message, Model, ToolResultMessage, Usage } from "@oh-my-pi/pi-ai";
 import { getBundledModel } from "@oh-my-pi/pi-catalog/models";
@@ -8,6 +10,9 @@ import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manage
 import { SessionStatsTracker } from "@oh-my-pi/pi-coding-agent/session/session-stats";
 import { createAssistantMessage } from "./helpers/agent-session-setup";
 import { createTestSession, disposeTestSessions, harnessDir, onDispose, sonnet } from "./helpers/t-agent-session-7";
+import { useInMemorySettings } from "./helpers/ucodingagen13";
+
+useInMemorySettings();
 
 const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
 
@@ -101,6 +106,27 @@ describe("AgentSession session stats", () => {
 		const { session } = createTestSession({ sessionManager });
 
 		expect(session.getSessionStats()).toMatchObject({ tokens: { total: 7 }, cost: 7 });
+	});
+
+	it("shows the new chat's initial prompt usage before deferred startup reads, not the previous transcript", async () => {
+		const { session } = createTestSession({
+			messages: [reply("old conversation", { usage: usage(120_000) })],
+		});
+		expect(session.getContextUsage()?.tokens).toBe(120_000);
+		expect(await session.newSession()).toBe(true);
+		const initial = session.getContextUsage()!;
+		expect(initial.tokens).toBeGreaterThan(0);
+		expect(initial.tokens).toBeLessThan(120_000);
+		const line = createRoot(dispose => {
+			onDispose(dispose);
+			return new SessionStatusLine(session, { deferStartupReads: true });
+		});
+		onDispose(() => line.dispose());
+		expect(line.facts().context).toMatchObject({
+			tokens: initial.tokens,
+			window: initial.contextWindow,
+			percent: initial.percent,
+		});
 	});
 
 	it("preserves authoritative provider occupancy above the local transcript estimate", () => {

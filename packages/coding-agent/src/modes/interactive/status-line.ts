@@ -31,13 +31,7 @@ import { getActiveProfile, getProjectDir } from "@oh-my-pi/pi-utils";
 import type { AgentViewSession } from "../../session/agent-session-handle";
 import { type AiuTotals, sessionAiu } from "../../session/aiu-billing";
 import { latestJobWidget } from "../../tools/details/job-widget";
-import {
-	BRAND_FADE_MS,
-	type StatusContext,
-	type StatusFacts,
-	type StatusLineSettings,
-	statusModel,
-} from "../../ui/status/facts";
+import { BRAND_FADE_MS, type StatusFacts, type StatusLineSettings, statusModel } from "../../ui/status/facts";
 import { effectiveStatusSettings } from "../../ui/status/segments";
 import type { CollabStatus, StatusLineModel } from "../types";
 import { statusLineHost } from "../status-line-host";
@@ -210,8 +204,6 @@ export class SessionStatusLine implements StatusLineModel {
 	#lastPr: { number: number; url: string } | undefined;
 	#disposed = false;
 	readonly #live: Signal<boolean>;
-	/** The context shown until startup reads begin (the prepainted bar's prediction); dropped on a session switch. */
-	#startupContext: StatusContext | undefined;
 
 	readonly settings: Accessor<StatusLineSettings> = computed(() => ({ ...this.#saved(), ...this.#preview() }));
 	/** Segment ids the bar renders: a built-in preset's lists, not the stored custom ones (#20911). */
@@ -300,10 +292,9 @@ export class SessionStatusLine implements StatusLineModel {
 		};
 	});
 
-	constructor(session: AgentViewSession, options?: { deferStartupReads?: boolean; startupContext?: StatusContext }) {
+	constructor(session: AgentViewSession, options?: { deferStartupReads?: boolean }) {
 		this.#session = session;
 		this.#live = signal(!options?.deferStartupReads);
-		this.#startupContext = options?.startupContext;
 		this.#saved = signal(statusLineHost.getSettings());
 		this.#attach(session);
 		this.#syncClock();
@@ -497,7 +488,6 @@ export class SessionStatusLine implements StatusLineModel {
 		this.#focusedAgentId = focusedAgentId;
 		if (session !== this.#session) {
 			this.#session = session;
-			this.#startupContext = undefined;
 			const existing = this.#meters.get(session);
 			if (existing?.since !== undefined && session.runStartedAt === undefined && !session.isStreaming) {
 				this.#clearOpenMeterWatcher(session);
@@ -690,16 +680,13 @@ export class SessionStatusLine implements StatusLineModel {
 		this.#streamRevision();
 		const session = this.#session;
 		const model = session.state.model ?? session.model;
-		const live = this.#live();
-		const usage = live ? session.getContextUsage() : undefined;
+		this.#live();
+		const usage = session.getContextUsage();
 		let contextWindow = usage?.contextWindow ?? model?.contextWindow ?? 0;
 		let tokens = usage?.tokens ?? 0;
 		let percent: number | null =
-			!live || usage?.percent === null || contextWindow === 0 ? null : (tokens / contextWindow) * 100;
+			usage === undefined || usage.percent === null || contextWindow === 0 ? null : (tokens / contextWindow) * 100;
 		const collab = this.#collab();
-		// Until startup reads begin, the prepainted bar's prediction stands in: the handoff keeps its meter.
-		const predicted = live ? undefined : this.#startupContext;
-		if (predicted) ({ tokens, window: contextWindow, percent } = predicted);
 		const override = collab?.stateOverride?.contextUsage;
 		if (override) {
 			contextWindow = override.contextWindow || contextWindow;

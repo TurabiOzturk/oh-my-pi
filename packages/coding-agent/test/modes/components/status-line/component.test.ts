@@ -98,10 +98,8 @@ describe("session status line", () => {
 		expect(unknown).not.toMatch(/\d%/);
 	});
 
-	it("shows capacity before startup finishes, then fills in the real token estimate", () => {
+	it("shows the session's real context estimate even while other startup reads are deferred", () => {
 		const line = statusLines.track(new SessionStatusLine(makeSession(), { deferStartupReads: true }));
-		expect(line.facts().context).toEqual({ window: 128000, tokens: 0, percent: null });
-		line.finishStartup();
 		expect(line.facts().context).toEqual({ window: 128000, tokens: 42, percent: (42 / 128000) * 100 });
 	});
 

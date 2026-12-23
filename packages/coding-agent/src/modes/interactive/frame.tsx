@@ -76,7 +76,6 @@ import {
 	composerFacts,
 	isComposerBarAction,
 } from "../../ui/status/composer-facts";
-import type { StatusContext } from "../../ui/status/facts";
 import { createStatusLine, shapePlacement } from "../../ui/status/status-line";
 import { composerShape, type StatusAttachment } from "../../ui/styles/composer/shapes";
 import { welcomeTip } from "../../ui/welcome/tips";
@@ -557,11 +556,6 @@ export class AppFrame {
 	readonly dictation: Signal<DictationState | undefined> = signal(undefined);
 	/** The microphone's loudness while dictation records, as the wave meter's value (0–1, in its steps). */
 	readonly dictationLevel: Signal<number> = signal(0);
-	/** The context the bar's startup prediction shows; undefined without one, or once a session's line took over. */
-	get predictedContext(): StatusContext | undefined {
-		return this.#barLive.peek() ? undefined : this.#barLine?.peek().facts().context;
-	}
-
 	/** The prepaint's emergency key handler, held from adoption until the mode's own keys exist. */
 	#startupKeys: ((replay?: boolean) => void) | undefined;
 	/** The last bar control clicked while the bar was a startup prediction. */

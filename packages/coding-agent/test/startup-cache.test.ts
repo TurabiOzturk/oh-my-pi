@@ -72,6 +72,17 @@ describe("startup cache status prediction", () => {
 		expect(store.read("/work/gamma").preferences?.screen).toBe("inline");
 	});
 
+	it("keeps cached context occupancy unknown until the new chat has its own session", () => {
+		const old = {
+			...prediction,
+			facts: { ...prediction.facts, context: { tokens: 120_000, window: 200_000, percent: 60 } },
+		};
+		open().writeStatus("/work/new-chat", old);
+		const bar = predictedStatusLine(cache!.read("/work/new-chat").status!, "/work/new-chat");
+		expect(bar.facts().context.percent).toBeNull();
+		expect(bar.facts().context.window).toBe(200_000);
+	});
+
 	it("ignores a stored prediction that names segments the bar does not have", () => {
 		const store = open();
 		store.writeStatus("/work/alpha", {

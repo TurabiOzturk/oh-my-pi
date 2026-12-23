@@ -1835,12 +1835,7 @@ export class InteractiveMode implements InteractiveModeContext {
 		);
 		setExtensionLinkClicksProvider(() => this.#extensionLinkClicksAvailable());
 
-		// A fresh session's meter keeps the prepainted bar's predicted context until startup reads begin.
-		const startupContext = session.messages.length === 0 ? this.#frame.predictedContext : undefined;
-		this.statusLine = new SessionStatusLine(session, {
-			deferStartupReads: true,
-			...(startupContext ? { startupContext } : {}),
-		});
+		this.statusLine = new SessionStatusLine(session, { deferStartupReads: true });
 		this.statusLine.onPullRequest = pr => setTerminalTitlePullRequest(pr?.number);
 		this.statusLine.onResetExpiryNotice = notice => this.showWarning(notice);
 		this.statusLine.setAutoCompactEnabled(session.autoCompactionEnabled);
