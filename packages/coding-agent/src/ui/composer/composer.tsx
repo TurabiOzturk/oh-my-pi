@@ -2834,7 +2834,7 @@ export class Composer {
 		// Sent with its attachments: one still loading holds the submission until it is in.
 		if (this.afterAttachments(() => this.submit())) return;
 		const raw = this.#text();
-		if (raw.trim() === "" && !this.onSubmit) return;
+		if (raw.trim() === "" && (raw !== "" || !this.onSubmit)) return;
 		this.#atomizeTyped(true);
 		const originalRichText = this.richText();
 		const compacted = compactImageAtoms(originalRichText, this.pendingImages);

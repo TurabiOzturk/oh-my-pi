@@ -58,6 +58,41 @@ test("submission expands pastes and chips, applies the transform (undefined keep
 	expect(composer.text()).toBe(`see ${PASTE_LABEL} `);
 });
 
+describe("blank submissions", () => {
+	test.each([" ", "   ", "\t", " \n\t", "\u00a0\u2003"])(
+		"whitespace-only %p stays in the draft through every submit path",
+		(text: string) => {
+			for (const submit of ["api", "enter", "native"]) {
+				const made = make({ text });
+				made.composer.onSubmit = value => made.sent.push(value);
+				if (submit === "api") made.composer.submit();
+				else if (submit === "enter") made.type("\r");
+				else bubbleEvent(pathTo([made.composer.node], made.composer.field), { type: "send", key: "input", text });
+				expect(made.sent).toEqual([]);
+				expect(made.composer.text()).toBe(text);
+			}
+		},
+	);
+
+	test("empty Enter still reaches the app's queue controls", () => {
+		const made = make();
+		made.composer.onSubmit = value => made.sent.push(value);
+		made.type("\r");
+		expect(made.sent).toEqual([""]);
+	});
+
+	test("indented messages and attachment-only prompts still submit", () => {
+		const made = make({ text: "  keep indentation\n\tand this line  " });
+		made.composer.onSubmit = value => made.sent.push(value);
+		made.composer.submit();
+		expect(made.sent).toEqual(["  keep indentation\n\tand this line  "]);
+		made.composer.attachImage({ type: "image", data: "aGk=", mimeType: "image/png" });
+		made.composer.submit();
+		expect(made.sent[1]).toBe('<IMG id="1"/> ');
+		expect(made.composer.pendingImages).toHaveLength(1);
+	});
+});
+
 describe("editing chords", () => {
 	test("character jumps skip the current character, cross lines, and consume the target rather than typing it", () => {
 		const { composer, type } = make({ text: "a b\nab" });

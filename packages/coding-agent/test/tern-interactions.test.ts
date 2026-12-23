@@ -190,6 +190,25 @@ async function withTern(
 }
 
 test.skipIf(!available && Bun.env.OMP_REQUIRE_TERN !== "1")(
+	"real Tern keeps whitespace-only prompts in the composer when Enter is pressed",
+	async () => {
+		await withTern(async ({ ctl, visible, enterText }) => {
+			for (const text of ["   ", "\u00a0\u2003"]) {
+				await ctl("key", "Ctrl+u");
+				await visible(".sf-editor.empty", () => true, "cleared draft");
+				await enterText(text);
+				await visible(".sf-editor:not(.empty)", () => true, "whitespace draft");
+				await ctl("key", "Enter");
+				await enterText("x");
+				await visible(".sf-editor", node => node.text === "x", "new typing after Enter");
+				expect((await ctl("tree", '[data-role="omp.user"]')).nodes).toEqual([]);
+			}
+		});
+	},
+	30_000,
+);
+
+test.skipIf(!available && Bun.env.OMP_REQUIRE_TERN !== "1")(
 	"real Tern pointer controls preserve the draft and annotate a highlighted source line",
 	async () => {
 		await withTern(async ({ ctl, visible, click, enterText }) => {

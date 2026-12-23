@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Spaces-only prompts no longer submit or clear the draft in Tern or the terminal; indented messages, attachments and empty Enter's queue controls still work.
+
 ### Changed
 
 - A mid-turn aside now folds when you click its first line, which also shows whether its request reached the agent. In Tern, asides and `/btw` notes have an always-visible fold chevron after the question instead of a minimize button.
